@@ -6,8 +6,6 @@ services:
     plan: starter
     dockerfilePath: ./ml-service/Dockerfile
     dockerContext: ./ml-service
-    healthCheckPath: /health
-
   - type: pserv
     name: cardiocare-api
     runtime: docker
@@ -15,7 +13,6 @@ services:
     plan: starter
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    healthCheckPath: /actuator/health
     envVars:
       - key: DB_URL
         sync: false
