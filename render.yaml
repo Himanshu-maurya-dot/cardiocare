@@ -22,7 +22,7 @@ services:
       - key: JWT_EXPIRATION_MS
         value: "3600000"
       - key: ML_SERVICE_URL
-        value: https://cardiocare-ml.onrender.com
+        value: https://cardiocare-ml-66gd.onrender.com
       - key: CORS_ALLOWED_ORIGINS
         value: https://cardiocare-web.onrender.com
 
@@ -36,6 +36,6 @@ services:
     healthCheckPath: /
     envVars:
       - key: API_PROXY_URL
-        value: https://cardiocare-api.onrender.com
+        value: https://cardiocare-api-a4rh.onrender.com
       - key: PORT
         value: "10000"
