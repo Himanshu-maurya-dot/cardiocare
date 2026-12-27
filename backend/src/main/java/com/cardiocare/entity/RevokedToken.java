@@ -1,0 +1,26 @@
+package com.cardiocare.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.Instant;
+
+@Entity
+@Table(name = "revoked_tokens")
+public class RevokedToken {
+    @Id
+    @Column(length = 36)
+    private String id;
+    @Column(nullable = false)
+    private Instant expiresAt;
+
+    protected RevokedToken() { }
+
+    public RevokedToken(String id, Instant expiresAt) {
+        this.id = id;
+        this.expiresAt = expiresAt;
+    }
+
+    public Instant getExpiresAt() { return expiresAt; }
+}

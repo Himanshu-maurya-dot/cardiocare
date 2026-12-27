@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+frontend/node_modules/
+frontend/dist/
+backend/target/
+ml-service/.venv/
+ml-service/__pycache__/
+*.py[cod]
+*.log
+!.gitkeep

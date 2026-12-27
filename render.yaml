@@ -1,0 +1,47 @@
+services:
+  - type: pserv
+    name: cardiocare-ml
+    runtime: docker
+    region: oregon
+    plan: starter
+    dockerfilePath: ./ml-service/Dockerfile
+    dockerContext: ./ml-service
+    healthCheckPath: /health
+
+  - type: pserv
+    name: cardiocare-api
+    runtime: docker
+    region: oregon
+    plan: starter
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRATION_MS
+        value: "3600000"
+      - key: ML_SERVICE_URL
+        value: http://cardiocare-ml:10000
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://cardiocare-web.onrender.com
+
+  - type: web
+    name: cardiocare-web
+    runtime: docker
+    region: oregon
+    plan: starter
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    healthCheckPath: /
+    envVars:
+      - key: API_PROXY_URL
+        value: http://cardiocare-api:10000
+      - key: PORT
+        value: "10000"
