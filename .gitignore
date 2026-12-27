@@ -5,7 +5,9 @@ frontend/node_modules/
 frontend/dist/
 backend/target/
 ml-service/.venv/
+ml-service/.venv312/
 ml-service/__pycache__/
+catboost_info/
 *.py[cod]
 *.log
 !.gitkeep

@@ -2,7 +2,7 @@
 
 CardioCare is a React + Spring Boot + MySQL + FastAPI research application for cardiovascular health education and model-based record classification.
 
-> **Model status: integration pending.** The supplied Colab URL currently redirects to Google sign-in, and no notebook, saved estimator, or preprocessing artifacts were present in the workspace. The FastAPI service therefore returns HTTP 503 for every valid prediction request. No prediction is fabricated or stored. The UI and Spring API are ready for the exact training pipeline once its files are supplied.
+> **Model status:** The FastAPI service loads the model bundle trained from the supplied Colab source and original 70,000-row dataset. The same model-selection candidates and tuning approach are used, with target-dependent IQR clipping removed and BMI computed with correct height units. The resulting artifact is a retrained model, not the original Colab runtime pickle.
 
 > **Not for clinical use.** This platform is for educational and research purposes. Its output is not a diagnosis or validated future-risk estimate. A negative class does not mean a person is healthy or free from cardiovascular disease. For urgent symptoms, contact local emergency services.
 
@@ -10,7 +10,7 @@ CardioCare is a React + Spring Boot + MySQL + FastAPI research application for c
 
 - `frontend/` — responsive React/Vite application, React Router, Axios, Tailwind, Lucide icons, and Recharts dashboard
 - `backend/` — Java 21 / Spring Boot REST API, JPA entities, BCrypt, stateless JWT authentication, role checks, and MySQL persistence
-- `ml-service/` — Python FastAPI validation and deliberately disabled inference placeholder
+- `ml-service/` — Python FastAPI inference service and reproducible training script
 - `database/schema.sql` — MySQL 8 schema reference
 - `docker-compose.yml` — local MySQL, Spring API, FastAPI, and Nginx/React services
 - `render.yaml` — Render blueprint for the web app and private services; a separate MySQL provider is required
@@ -50,7 +50,7 @@ Prerequisites: Docker Desktop with Compose, Node.js 20+, and an internet connect
 
    `docker compose down` retains the database volume. Do not remove the volume unless you intend to erase local database data.
 
-The app currently supports registration/login, profile editing/deletion, protected dashboard/history APIs, and admin-only endpoints. Until the original model pipeline is supplied, submitting a valid assessment produces a visible service-unavailable error and does not create a prediction record.
+The app supports registration/login, profile editing/deletion, protected dashboard/history APIs, and admin-only endpoints. A prediction is stored only after the trained ML service returns a valid class and model version.
 
 ## Run individual services for development
 
@@ -67,6 +67,15 @@ python -m venv .\ml-service\.venv
 .\ml-service\.venv\Scripts\python.exe -m pip install -r .\ml-service\requirements.txt
 .\ml-service\.venv\Scripts\python.exe -m uvicorn main:app --app-dir .\ml-service --host 0.0.0.0 --port 8000
 ```
+
+The trained artifact is included at `ml-service/model/cardio_model.joblib`. To retrain from the original dataset ZIP, run:
+
+```powershell
+.\ml-service\.venv\Scripts\python.exe -m pip install -r .\ml-service\requirements-training.txt
+.\ml-service\.venv\Scripts\python.exe .\ml-service\train_model.py 'C:\path\to\cardio_train.csv.zip'
+```
+
+Do not add the training CSV or ZIP to source control.
 
 In another terminal, load `.env`, select Java 21, and start Spring Boot:
 
@@ -126,7 +135,7 @@ Dashboard and administration:
 - `GET /api/admin/users` (ADMIN only)
 - `GET /api/admin/predictions` (ADMIN only)
 
-FastAPI exposes `GET /health` and `POST /predict`. The latter validates all 11 fields, then returns 503 until the original trained model and preprocessing are installed. Spring persists a prediction only after receiving and validating a real class (`0` or `1`) and model version from FastAPI.
+FastAPI exposes `GET /health` and `POST /predict`. It validates all 11 fields, applies the saved feature order and categorical mappings, and returns the selected model's class and version. Spring persists a prediction only after receiving and validating that result.
 
 ## Database and administrator
 
@@ -140,21 +149,20 @@ UPDATE users SET role = 'ADMIN' WHERE email = 'your-admin-email@example.com';
 
 Do not expose administrator credentials or database ports publicly.
 
-## Trained-model integration still required
+## Model training and preprocessing
 
-The current Colab link is not publicly readable, and the workspace did not contain model files. To complete real inference without retraining or guessing:
+`ml-service/train_model.py` uses the supplied Colab source's five candidate estimators and F1-based selection with the original 70,000-row `cardio_train.csv` dataset. For inference-safe training, it does not clip records using their true `cardio` label. It also calculates BMI from height in centimeters using the standard meter conversion. This changes the trained artifact from the original Colab run; its measured holdout metrics are research results, not clinical validation.
 
-1. Provide a public notebook export (`.ipynb` or `.py`) and the original saved model/preprocessing artifacts, or add them to this workspace.
-2. Include the exact feature order, categorical mappings, fitted preprocessing objects, and the meaning of classes 0 and 1 as established by the training code.
-3. Confirm the notebook's required Python and scikit-learn versions. Pin those exact compatible versions before loading the artifact.
-4. The integration will call the original fitted pipeline and preserve its transformations. No BMI, pulse-pressure, age-unit conversion, class meaning, or probability will be invented.
-
-The supplied Colab URL currently requires Google sign-in. The UI reference image also needs to be added to the workspace before matching its exact layout and spacing.
+The bundle stores the estimator, model version, feature order, and preprocessing version. Inference uses dataset encodings (gender 1/2; cholesterol and glucose 1/2/3; lifestyle yes/no 1/0), age in years, pulse pressure, health index, and the cholesterol/glucose interaction. The CSV is used only for training and must not be committed.
 
 ## Persistent deployment on Render
 
-`render.yaml` provisions the frontend and private API/ML services. Render does not provide a managed MySQL service in this configuration, so provision an external MySQL 8 provider first. In Render, connect this repository/branch through **New → Blueprint**, then provide the `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and a newly generated `JWT_SECRET` when prompted. Set the JDBC URL to the database provider's TLS-enabled endpoint. Keep all secrets in Render's environment settings, never in source control.
+The current Render services are:
 
-The frontend is routed through its Nginx service to the private Spring API; the API calls the private FastAPI service. After deploying, use the Render web-service URL as the persistent website link. Closing VS Code does not stop Render services.
+- Website: https://cardiocare-web.onrender.com
+- Spring API: https://cardiocare-api-a4rh.onrender.com
+- ML service: https://cardiocare-ml-66gd.onrender.com
 
-**There is no live deployment URL yet.** This workspace has no Render account authorization, connected Git remote/repository, external MySQL instance, or model artifact. Do not use this prototype with real patient information until the model integration, deployment secrets, privacy controls, and security review are complete. The current model endpoint intentionally remains disabled.
+The frontend calls the Spring API, which calls the ML service. Closing VS Code does not stop these hosted services. The current free demo uses temporary H2 storage unless a persistent external MySQL 8 database is configured; records may be lost when the API restarts, and free Render services may sleep.
+
+Keep deployment secrets in Render environment settings, never in source control. Do not use this research tool for diagnosis, treatment decisions, or real patient data.
